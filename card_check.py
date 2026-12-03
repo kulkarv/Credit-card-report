@@ -1,3 +1,7 @@
+import urllib.request
+
+TOPIC = "rishi-cards-7f3k9x2"   # <- change to your topic name
+
 THRESHOLD = 0.30
 MIN_CHECKING = 2000
 checking_balance = 5000
@@ -9,21 +13,31 @@ cards = [
 ]
 
 available = checking_balance - MIN_CHECKING
-print(f"Checking: ${checking_balance:,.0f} | Floor: ${MIN_CHECKING:,.0f} | "
-      f"Available to pay: ${max(available, 0):,.0f}\n")
+lines = []
 
 for c in cards:
     util = c["balance"] / c["limit"]
-    status = f"{c['name']}: ${c['balance']:,.0f} / ${c['limit']:,.0f} = {util:.0%}"
+    status = f"{c['name']}: {util:.0%} used"
     if util <= THRESHOLD:
-        print(status, "-> OK, no payment needed")
+        lines.append(f"{status} - OK")
         continue
     needed = c["balance"] - THRESHOLD * c["limit"]
     pay = min(needed, max(available, 0))
     available -= pay
     if pay <= 0:
-        print(status, "-> Over 30% but no spare cash above your floor")
+        lines.append(f"{status} - over 30%, no spare cash above floor")
     elif pay < needed:
-        print(status, f"-> RECOMMEND paying ${pay:,.0f} (partial; ${needed:,.0f} needed)")
+        lines.append(f"{status} - PAY ${pay:,.0f} (partial, ${needed:,.0f} needed)")
     else:
-        print(status, f"-> RECOMMEND paying ${pay:,.0f}")
+        lines.append(f"{status} - PAY ${pay:,.0f}")
+
+message = "\n".join(lines)
+print(message)
+
+req = urllib.request.Request(
+    f"https://ntfy.sh/{TOPIC}",
+    data=message.encode("utf-8"),
+    headers={"Title": "Card check"},
+)
+urllib.request.urlopen(req)
+print("Notification sent")
